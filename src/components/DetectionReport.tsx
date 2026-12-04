@@ -18,6 +18,10 @@ const FAMILY_EMBLEMS: Record<string, string> = {
   goofyscator: "/tool-icons/goofyscator.webp",
   jayfuscator: "/tool-icons/jayfuscator.webp",
   boronide: "/tool-icons/boronide.webp",
+  snowveil: "/tool-icons/snowveil.webp",
+  voltfuscator: "/tool-icons/voltfuscator.jpeg",
+  moonsec: "/tool-icons/moonsec.jpeg",
+  
 };
 
 const FAMILY_TO_TOOL: Record<string, string> = {
