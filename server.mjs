@@ -6,15 +6,10 @@ import fsSync from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { Pool } from 'pg';
-import { createPlanManager, PLAN_LIMITS } from './server/plans.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.set('trust proxy', 1);
-const planPool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 }) : null;
-planPool?.on('error', error => console.error('Plan database connection error:', error.message));
-const planManager = createPlanManager({ pool: planPool, ipHashSecret: process.env.IP_HASH_SECRET || '', ownerPasswordHash: process.env.OWNER_PASSWORD_HASH || '' });
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
 app.use(cors({
   origin(origin, callback) {
@@ -22,7 +17,7 @@ app.use(cors({
     return callback(null, false);
   },
 }));
-app.use(express.json({ limit: '20mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 const buckets = new Map();
 function ipRateLimit({ limit, windowMs }) {
@@ -39,81 +34,9 @@ function ipRateLimit({ limit, windowMs }) {
     next();
   };
 }
-setInterval(() => { const now = Date.now(); for (const [key, value] of buckets) if (now >= value.resetAt) buckets.delete(key); for (const [key, value] of ownerCreateAttempts) if (now >= value.resetAt) ownerCreateAttempts.delete(key); }, 60_000).unref();
+setInterval(() => { const now = Date.now(); for (const [key, value] of buckets) if (now >= value.resetAt) buckets.delete(key); }, 60_000).unref();
 app.use('/api', (req, res, next) => req.method === 'POST' ? ipRateLimit({ limit: 40, windowMs: 60_000 })(req, res, next) : next());
-app.use('/api', async (req, res, next) => {
-  if (req.method !== 'POST' || typeof req.body?.source !== 'string') return next();
-  try {
-    const plan = await planManager.getPlan(req);
-    req.planInfo = plan;
-    const inputBytes = Buffer.byteLength(req.body.source, 'utf8');
-    if (inputBytes > plan.maxInputBytes) {
-      return res.status(413).json({ ok: false, error: `Input exceeds the ${plan.tier} tier limit.`, tier: plan.tier, inputBytes, maxInputBytes: plan.maxInputBytes });
-    }
-    next();
-  } catch (error) {
-    if (!planManager.persistent) return next();
-    return res.status(503).json({ ok: false, error: 'Plan storage is temporarily unavailable; retry shortly.' });
-  }
-});
-app.use('/api/deobfuscate', async (req, res, next) => {
-  if (req.method !== 'POST') return next();
-  const requestedTool = String(req.body?.tool || 'auto').toLowerCase();
-  if (!['auto', 'generic', 'universal', 'any'].includes(requestedTool)) return next();
-  try {
-    const plan = req.planInfo || await planManager.getPlan(req);
-    const cooldown = await planManager.takeGenericCooldown(req, plan.tier);
-    if (!cooldown.allowed) {
-      res.setHeader('Retry-After', String(cooldown.retryAfter));
-      return res.status(429).json({ ok: false, error: `Generic recovery is cooling down for ${cooldown.retryAfter} more seconds.`, retryAfterSeconds: cooldown.retryAfter, tier: plan.tier });
-    }
-    next();
-  } catch (error) {
-    return res.status(503).json({ ok: false, error: 'Plan service is temporarily unavailable; retry shortly.' });
-  }
-});
-const ownerCreateAttempts = new Map();
-
-app.get('/api/plan', async (req, res) => {
-  try {
-    const plan = await planManager.getPlan(req);
-    res.json({ ok: true, ...plan, plans: PLAN_LIMITS });
-  } catch (error) {
-    res.status(503).json({ ok: false, error: 'Plan status is temporarily unavailable.' });
-  }
-});
-
-app.post('/api/plan/redeem', async (req, res) => {
-  try {
-    const result = await planManager.redeemCode(req, req.body?.code);
-    res.json({ ok: true, ...result, message: result.alreadyOnTier ? 'This IP already has an equal or higher active tier.' : 'Tier code redeemed for this public IP.' });
-  } catch (error) {
-    const unavailable = !planManager.persistent || /DATABASE_URL|IP_HASH_SECRET|storage/i.test(String(error?.message || error));
-    res.status(unavailable ? 503 : 400).json({ ok: false, error: unavailable ? 'Tier-code service is unavailable until secure plan storage is configured.' : String(error?.message || 'Could not redeem that code.') });
-  }
-});
-
-app.post('/api/owner/codes', async (req, res) => {
-  const now = Date.now();
-  const ip = String(req.ip || req.socket.remoteAddress || 'unknown');
-  const bucket = ownerCreateAttempts.get(ip);
-  if (bucket && now < bucket.resetAt && bucket.count >= 5) {
-    res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
-    return res.status(429).json({ ok: false, error: 'Owner action limit reached. Try again later.' });
-  }
-  const nextBucket = !bucket || now >= bucket.resetAt ? { count: 0, resetAt: now + 15 * 60_000 } : bucket;
-  nextBucket.count += 1;
-  ownerCreateAttempts.set(ip, nextBucket);
-  if (!planManager.persistent || !process.env.OWNER_PASSWORD_HASH || (process.env.IP_HASH_SECRET || '').length < 32) return res.status(503).json({ ok: false, error: 'Owner code creation requires DATABASE_URL, IP_HASH_SECRET (32+ characters), and OWNER_PASSWORD_HASH configuration.' });
-  if (!planManager.verifyOwnerPassword(req.body?.password)) return res.status(401).json({ ok: false, error: 'Owner password was not accepted.' });
-  try {
-    const created = await planManager.createCode({ tier: req.body?.tier, usesLimit: req.body?.usesLimit, expiresAt: req.body?.expiresAt });
-    res.status(201).json({ ok: true, ...created });
-  } catch (error) {
-    res.status(400).json({ ok: false, error: String(error?.message || 'Could not create tier code.') });
-  }
-});
-
+app.use('/api/deobfuscate', ipRateLimit({ limit: 12, windowMs: 5 * 60_000 }));
 app.get('/healthz', (_req, res) => res.json({ ok: true, service: 'luauxom-api' }));
 
 const bundledToolsDir = path.join(__dirname, 'vendor', 'tools');

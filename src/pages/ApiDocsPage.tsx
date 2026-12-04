@@ -218,55 +218,7 @@ Content-Type: application/json
 }`,
     note: "The live response can include more than one attempt. The output value above is abbreviated for readability; the API returns the fetched response body.",
   },
-  {
-    id: "plan",
-    method: "GET",
-    path: "/api/plan",
-    summary: "Read IP-linked tier status",
-    desc: "Returns the tier associated with the request's public IP, its source limit, cooldown, and whether persistent storage is active. Requests from devices sharing the same public IP share this entitlement.",
-    req: requestExample("/api/plan", undefined, "GET"),
-    node: nodeExample("/api/plan", undefined, "GET"),
-    res: `HTTP/1.1 200 OK
-Content-Type: application/json
 
-{
-  "ok": true,
-  "tier": "free",
-  "maxInputBytes": 1048576,
-  "genericCooldownSeconds": 300,
-  "expiresAt": null,
-  "persistent": true,
-  "plans": {
-    "free": { "maxInputBytes": 1048576, "genericCooldownSeconds": 300 },
-    "pro": { "maxInputBytes": 3145728, "genericCooldownSeconds": 180 },
-    "vip": { "maxInputBytes": 10485760, "genericCooldownSeconds": 5 }
-  }
-}`,
-  },
-  {
-    id: "redeem",
-    method: "POST",
-    path: "/api/plan/redeem",
-    summary: "Redeem a tier code",
-    desc: "Redeems a valid unexpired code for this public IP. Each successful redemption consumes one use; any device on the same public IP sees the resulting tier. The code is never returned by this endpoint.",
-    req: requestExample("/api/plan/redeem", { code: "LUX-PRO-0123456789ABCDEF0123456789ABCDEF01234567" }),
-    node: nodeExample("/api/plan/redeem", { code: "LUX-PRO-0123456789ABCDEF0123456789ABCDEF01234567" }),
-    res: `HTTP/1.1 200 OK
-Content-Type: application/json
-
-{
-  "ok": true,
-  "plan": {
-    "tier": "pro",
-    "maxInputBytes": 3145728,
-    "genericCooldownSeconds": 180,
-    "expiresAt": "2027-01-31T23:59:00.000Z",
-    "persistent": true
-  },
-  "alreadyRedeemed": false,
-  "message": "Tier code redeemed for this public IP."
-}`,
-  },
 ];
 
 export function ApiDocsPage() {
@@ -322,13 +274,9 @@ export function ApiDocsPage() {
               <li><span className="signal-dot" />All request bodies are JSON with Content-Type: application/json.</li>
               <li><span className="signal-dot" />Missing source or URL fields return HTTP 400 with an error message.</li>
               <li><span className="signal-dot" />The deobfuscation endpoints can return HTTP 422 when the selected tool cannot produce output; sourceRecovered: false is not a successful recovery.</li>
-              <li><span className="signal-dot" />Oversized input returns HTTP 413; tier cooldowns return HTTP 429 with Retry-After; unavailable plan storage returns HTTP 503.</li>
+              <li><span className="signal-dot" />Requests above the JSON body limit return HTTP 413; POST bursts above 40 requests per minute per IP are rate limited.</li>
               <li><span className="signal-dot" />The fetcher is for public or user-authorized URLs only; it does not bypass access controls.</li>
             </ul>
-          </Panel>
-          <Panel title="Owner-only code creation (Node.js CLI)">
-            <p className="muted" style={{ marginBottom: 12, fontSize: 12.5, lineHeight: 1.7 }}>Do not put the owner password or its hash in frontend code, checked-in config, or command-line arguments. The Node CLI prompts with hidden input and sends the password only to the HTTPS API. It displays the generated code once.</p>
-            <CodeBlock code={'node scripts/create-tier-code.mjs --tier pro --uses 5 --expires 2027-01-31T23:59:00Z'} language="plain" title="Run from the project directory" maxHeight={100} />
           </Panel>
         </div>
       </div>

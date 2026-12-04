@@ -15,7 +15,6 @@ import type { PipelineOptions } from "../lib/lua/pipeline";
 import { download, formatBytes, formatNumber } from "../lib/format";
 import { NotFound } from "./NotFound";
 import { takeHandoff } from "../lib/handoff";
-import { apiUrl } from "../lib/api";
 
 type TabId = "output" | "report" | "detection" | "renames";
 
@@ -66,7 +65,6 @@ export function ToolPage() {
 
 function ToolWorkspace({ tool }: { tool: Tool }) {
   const [input, setInput] = useState("");
-  const [planLimit, setPlanLimit] = useState({ tier: "free", maxInputBytes: 1024 * 1024 });
   const [options, setOptions] = useState<PipelineOptions>(tool.preset);
   const [result, setResult] = useState<ToolResult | null>(null);
   const [running, setRunning] = useState(true);
@@ -81,8 +79,6 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
   const run = useCallback(async (source: string) => {
     const text = source ?? input;
     if (!text.trim()) { setError("Paste a script or load a sample first."); setResult(null); setRunning(false); return; }
-    const inputBytes = new TextEncoder().encode(text).byteLength;
-    if (inputBytes > planLimit.maxInputBytes) { setError(`Input is ${inputBytes.toLocaleString()} bytes; your ${planLimit.tier.toUpperCase()} tier limit is ${planLimit.maxInputBytes.toLocaleString()} bytes.`); setResult(null); setRunning(false); return; }
     setError(null);
     setRunning(true);
     await new Promise((r) => window.setTimeout(r, 16));
@@ -95,15 +91,7 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
     } finally {
       setRunning(false);
     }
-  }, [input, options, tool, planLimit]);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(apiUrl("/api/plan")).then((response) => response.json()).then((data) => {
-      if (!cancelled && data?.ok && Number.isFinite(data.maxInputBytes)) setPlanLimit({ tier: String(data.tier || "free"), maxInputBytes: data.maxInputBytes });
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
+  }, [input, options, tool]);
 
   useEffect(() => {
     let cancelled = false;
@@ -244,7 +232,7 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
 
           <div className="work-grid">
             <div>
-              <div className="pane-head"><span>Input, source script</span><span className="pane-head-meta">{planLimit.tier.toUpperCase()} · {new TextEncoder().encode(input).byteLength.toLocaleString()} / {planLimit.maxInputBytes.toLocaleString()} bytes</span></div>
+              <div className="pane-head"><span>Input, source script</span><span className="pane-head-meta">.lua .luau .txt</span></div>
               <CodeEditor value={input} onChange={setInput} placeholder="Paste your Lua or Luau script here" minHeight={420} ariaLabel={`${tool.name} input`} />
             </div>
             <div>

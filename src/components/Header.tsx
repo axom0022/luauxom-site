@@ -7,7 +7,6 @@ import { useTheme } from "../lib/theme";
 const NAV = [
   { to: "/", label: "Home", end: true },
   { to: "/tools", label: "Tools" },
-  { to: "/plans", label: "Plans" },
   { to: "/api", label: "API" },
   { to: "/updates", label: "Updates" },
 ];
