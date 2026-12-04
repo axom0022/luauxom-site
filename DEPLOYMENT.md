@@ -5,7 +5,7 @@ The current app is not a static-only site: the deobfuscation, rename, and author
 ## API service (Render)
 
 1. Publish this project to a Git repository that your Render account can access. The repository must include `Dockerfile`, `render.yaml`, `vendor/tools/`, and the root package lockfile.
-2. In Render, create a Blueprint from that repository and apply `render.yaml`. It builds the Docker API image and uses `/healthz` as the health check. The plan is set to `starter`; adjust it for your expected traffic and compute needs.
+2. In Render, create a Blueprint from that repository and apply `render.yaml`. It builds the Docker API image and uses `/healthz` as the health check. The plan is set to `free` to avoid an unapproved charge; expect cold starts, resource limits, and possible failures/timeouts for heavier deobfuscation jobs. Upgrade only if you approve the cost.
 3. After Render creates the service, copy its public HTTPS origin, for example `https://luauxom-api.onrender.com` (no trailing slash).
 4. In the Render service environment, set `ALLOWED_ORIGINS` to the exact Netlify site origin and any custom site origin, comma-separated. Netlify deploy-preview origins ending in `.netlify.app` are allowed by the API CORS rule; add custom domains explicitly.
 5. Verify `https://<render-service>/healthz`, then `/api/tools/health`. HideLat requires Lua 5.3. MoonVeil requires its pinned Python dependencies. 77fuscator still lacks upstream stage-two source lifting; its availability is not a claim of source recovery.
