@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Radar, ShieldCheck, Cpu, FileCode2, Boxes, Check, Lock, Download } from "lucide-react";
+import { ArrowRight, Radar, ShieldCheck, Cpu, FileCode2, Boxes, Check, Download } from "lucide-react";
 import { ToolCard } from "../components/ToolCard";
 import { TOOLS } from "../lib/tools";
 
@@ -44,9 +44,6 @@ print("Hello, world!")`;
 export function Home() {
   const stats = [
     { value: String(TOOLS.length), label: "tools available", icon: Check },
-    { value: "Real", label: "static recovery tools", icon: Cpu },
-    { value: "0", label: "sign up required", icon: Lock },
-    { value: "Browser", label: "local execution", icon: ShieldCheck },
   ];
 
   return (
