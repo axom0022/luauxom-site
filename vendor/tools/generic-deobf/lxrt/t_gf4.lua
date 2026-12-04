@@ -1,0 +1,5 @@
+print("rawset g0:", pcall(function() rawset(getfenv(0), "game", {GetService=function() return "OK" end}) end))
+print("g0.game:", tostring(getfenv(0).game))
+local f = loadstring("return tostring(game ~= nil) .. ' ' .. type(game)")
+print("chunk sees:", pcall(f))
+print("rawset _G:", pcall(function() rawset(_G, "xyz", 5) end), tostring(_G.xyz))

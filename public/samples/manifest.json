@@ -1,0 +1,173 @@
+[
+  {
+    "obf": "Prometheus",
+    "name": "a3437f4f1d903603.lua",
+    "path": "/samples/prometheus__a3437f4f1d903603.lua",
+    "size": 2394,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Prometheus/Weak/a3437f4f1d903603.lua"
+  },
+  {
+    "obf": "Prometheus",
+    "name": "0cb3db9bc3fa57f1.lua",
+    "path": "/samples/prometheus__0cb3db9bc3fa57f1.lua",
+    "size": 2525,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Prometheus/unknown/0cb3db9bc3fa57f1.lua"
+  },
+  {
+    "obf": "MoonSec",
+    "name": "31894a3d57a2e241.lua",
+    "path": "/samples/moonsec__31894a3d57a2e241.lua",
+    "size": 12057,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/MoonSec/V3/31894a3d57a2e241.lua"
+  },
+  {
+    "obf": "MoonSec",
+    "name": "0f18ae0d28e01c4b.lua",
+    "path": "/samples/moonsec__0f18ae0d28e01c4b.lua",
+    "size": 12129,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/MoonSec/V3/0f18ae0d28e01c4b.lua"
+  },
+  {
+    "obf": "Luraph",
+    "name": "c1e879aabdcf4bad.lua",
+    "path": "/samples/luraph__c1e879aabdcf4bad.lua",
+    "size": 40148,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Luraph/v1/c1e879aabdcf4bad.lua"
+  },
+  {
+    "obf": "Luraph",
+    "name": "faa0c3c6aa42554a.lua",
+    "path": "/samples/luraph__faa0c3c6aa42554a.lua",
+    "size": 40149,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Luraph/v1/faa0c3c6aa42554a.lua"
+  },
+  {
+    "obf": "LuaObfuscator",
+    "name": "109c06072975ee4e.lua",
+    "path": "/samples/luaobfuscator__109c06072975ee4e.lua",
+    "size": 12406,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/LuaObfuscator/ChaoticEvil/109c06072975ee4e.lua"
+  },
+  {
+    "obf": "LuaObfuscator",
+    "name": "11834bb7d7a5c661.lua",
+    "path": "/samples/luaobfuscator__11834bb7d7a5c661.lua",
+    "size": 12665,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/LuaObfuscator/ChaoticEvil/11834bb7d7a5c661.lua"
+  },
+  {
+    "obf": "Hercules",
+    "name": "012aba7abd587771.lua",
+    "path": "/samples/hercules__012aba7abd587771.lua",
+    "size": 227158,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Hercules/Maximum/012aba7abd587771.lua"
+  },
+  {
+    "obf": "Hercules",
+    "name": "01451dbe7973b4d2.lua",
+    "path": "/samples/hercules__01451dbe7973b4d2.lua",
+    "size": 176170,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Hercules/Maximum/01451dbe7973b4d2.lua"
+  },
+  {
+    "obf": "77fuscator",
+    "name": "49c7e52ded0934f0.lua",
+    "path": "/samples/77fuscator__49c7e52ded0934f0.lua",
+    "size": 261077,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/77fuscator/0.4.7/49c7e52ded0934f0.lua"
+  },
+  {
+    "obf": "77fuscator",
+    "name": "6ccb51ff80b8ca2c.lua",
+    "path": "/samples/77fuscator__6ccb51ff80b8ca2c.lua",
+    "size": 98348,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/77fuscator/0.4.7/6ccb51ff80b8ca2c.lua"
+  },
+  {
+    "obf": "PSU",
+    "name": "02a2510e84c2fe9e.lua",
+    "path": "/samples/psu__02a2510e84c2fe9e.lua",
+    "size": 42992,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/PSU/v4.0A/02a2510e84c2fe9e.lua"
+  },
+  {
+    "obf": "PSU",
+    "name": "039e306e8b642629.lua",
+    "path": "/samples/psu__039e306e8b642629.lua",
+    "size": 57079,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/PSU/v4.0A/039e306e8b642629.lua"
+  },
+  {
+    "obf": "MoonVeil",
+    "name": "2b82cbb0937dffba.lua",
+    "path": "/samples/moonveil__2b82cbb0937dffba.lua",
+    "size": 84409,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/MoonVeil/2.0.12-beta/2b82cbb0937dffba.lua"
+  },
+  {
+    "obf": "MoonVeil",
+    "name": "9af820f37859182f.lua",
+    "path": "/samples/moonveil__9af820f37859182f.lua",
+    "size": 160529,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/MoonVeil/2.0.15-beta/9af820f37859182f.lua"
+  },
+  {
+    "obf": "IronBrew2",
+    "name": "004b0fc2847ecaca.lua",
+    "path": "/samples/ironbrew2__004b0fc2847ecaca.lua",
+    "size": 4774,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/IronBrew2/004b0fc2847ecaca.lua"
+  },
+  {
+    "obf": "IronBrew2",
+    "name": "00917ac838264567.lua",
+    "path": "/samples/ironbrew2__00917ac838264567.lua",
+    "size": 4328,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/IronBrew2/00917ac838264567.lua"
+  },
+  {
+    "obf": "wYnFuscate",
+    "name": "041af0948a415c76.lua",
+    "path": "/samples/wynfuscate__041af0948a415c76.lua",
+    "size": 196558,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/wYnFuscate/ClosedBeta/041af0948a415c76.lua"
+  },
+  {
+    "obf": "Boronide",
+    "name": "0031e3dfa2d8c61e.lua",
+    "path": "/samples/boronide__0031e3dfa2d8c61e.lua",
+    "size": 183180,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Boronide/Maximum/0031e3dfa2d8c61e.lua"
+  },
+  {
+    "obf": "Boronide",
+    "name": "00acdf2da7beef0c.lua",
+    "path": "/samples/boronide__00acdf2da7beef0c.lua",
+    "size": 162283,
+    "source": "https://github.com/terrorlua/obfuscator-samples/blob/main/Boronide/SuperOps-Only/00acdf2da7beef0c.lua"
+  },
+  {
+    "obf": "Voltfuscator",
+    "name": "v8.1 normal sample",
+    "path": "/samples/voltfuscator-v8-1-normal.lua",
+    "size": 80475,
+    "source": "https://github.com/axom0022/voltfuscator-deobfuscator-byaxom/tree/main/samples",
+    "id": "voltfuscator-v8-1-normal"
+  },
+  {
+    "obf": "MoonVeil",
+    "name": "v1.4.5 sample",
+    "path": "/samples/moonveil-v1-4-5.lua",
+    "size": 69155,
+    "source": "https://github.com/axom0022/moonveil-deobfuscator-byaxom/tree/main/samples/v1.4.5",
+    "id": "moonveil-v1-4-5"
+  },
+  {
+    "id": "wynfuscate-v15-sample",
+    "obf": "wYnFuscate",
+    "name": "sample 2 (WPT3)",
+    "path": "/samples/wynfuscate-v15-sample.lua",
+    "size": 94979,
+    "source": "https://github.com/axom0022/wynfuscate-deobf-byaxom/tree/main/samples"
+  }
+]
