@@ -11,7 +11,7 @@ export function ToolsPage() {
           <span className="eyebrow">Toolkit</span>
           <h1 style={{ marginTop: 14, fontSize: "clamp(2rem,5vw,3rem)", lineHeight: 1.08 }}>Every tool has a clear job</h1>
           <p className="muted" style={{ marginTop: 16, maxWidth: 760, fontSize: 15, lineHeight: 1.7 }}>
-            LuauXom Site provides detector, deobfuscation, static sample-inspection, renamer, beautifier, and fetcher tools. Each tool has its own focused action. Not sure where to start? Run the detector first.
+            LuauXom Site provides detector, deobfuscators, static sample and environment inspectors, renamer, beautifier, and fetcher tools. Each tool has a focused action. Not sure where to start? Run the detector first.
           </p>
           <div className="pill-row" style={{ marginTop: 24 }}>
             <Link to="/tool/detect" className="btn btn-primary"><Radar size={14} /> Run Detector</Link>

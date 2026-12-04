@@ -11,6 +11,7 @@ import { ApiDocsPage } from "./pages/ApiDocsPage";
 import { UpdatesPage } from "./pages/UpdatesPage";
 import { DetectorSourcePage } from "./pages/DetectorSourcePage";
 import { AntiTamperInspectorPage } from "./pages/AntiTamperInspectorPage";
+import { EnvironmentLoggerPage } from "./pages/EnvironmentLoggerPage";
 import { NotFound } from "./pages/NotFound";
 
 function ScrollToTop() {
@@ -38,6 +39,7 @@ export default function App() {
               <Route path="/tools" element={<ToolsPage />} />
               <Route path="/tool/fetcher" element={<FetcherPage />} />
               <Route path="/tool/anti-tamper-inspector" element={<AntiTamperInspectorPage />} />
+              <Route path="/tool/environment-logger" element={<EnvironmentLoggerPage />} />
               <Route path="/tool/:slug" element={<ToolPage />} />
               <Route path="/api" element={<ApiDocsPage />} />
               <Route path="/updates" element={<UpdatesPage />} />
