@@ -10,6 +10,16 @@ const VERDICT_META = {
   clean: { label: "Not obfuscated", color: "var(--cyan)", icon: CircleSlash },
 } as const;
 
+const FAMILY_EMBLEMS: Record<string, string> = {
+  moonveil: "/tool-icons/moonveil.webp",
+  luraph: "/tool-icons/luraph.webp",
+  ironbrew: "/tool-icons/ironbrew2.webp",
+  luaobfuscator: "/tool-icons/luaobfuscator.webp",
+  goofyscator: "/tool-icons/goofyscator.webp",
+  jayfuscator: "/tool-icons/jayfuscator.webp",
+  boronide: "/tool-icons/boronide.webp",
+};
+
 const FAMILY_TO_TOOL: Record<string, string> = {
   prometheus: "prometheus-byaxom",
   moonsec: "moonsec",
@@ -77,7 +87,10 @@ export function DetectionReport({ result }: { result: DetectionResult }) {
         <div className="det-hero-top">
           <div style={{ minWidth: 0 }}>
             <span className="det-verdict" style={{ color: meta.color }}><Icon size={13} /> {meta.label}</span>
-            <h3 className="det-family">{best ? best.label : "No match"}</h3>
+            <h3 className="det-family" style={{ display: "flex", alignItems: "center", gap: 9 }}>
+              {best && FAMILY_EMBLEMS[best.id] && <img src={FAMILY_EMBLEMS[best.id]} alt="" width={28} height={28} style={{ width: 28, height: 28, objectFit: "contain", flexShrink: 0 }} />}
+              {best ? best.label : "No match"}
+            </h3>
             <p className="det-summary">{result.summary}</p>
             {best?.blurb && <p className="det-summary" style={{ marginTop: 12, borderLeft: "2px solid var(--line-strong)", paddingLeft: 12 }}>{best.blurb}</p>}
           </div>
@@ -102,7 +115,13 @@ export function DetectionReport({ result }: { result: DetectionResult }) {
           {result.hits.length === 0 && <li className="mono faint" style={{ fontSize: 12 }}>No family scored above zero.</li>}
           {result.hits.map((hit) => (
             <li key={hit.id}>
-              <div className="bar-row-top"><span>{hit.label}</span><span>{hit.confidence}%, score {hit.score}</span></div>
+              <div className="bar-row-top">
+                <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                  {FAMILY_EMBLEMS[hit.id] && <img src={FAMILY_EMBLEMS[hit.id]} alt="" width={18} height={18} style={{ width: 18, height: 18, objectFit: "contain", flexShrink: 0 }} />}
+                  {hit.label}
+                </span>
+                <span>{hit.confidence}%, score {hit.score}</span>
+              </div>
               <div className="bar-track"><div className="bar-fill" style={{ width: `${hit.confidence}%`, background: hit.accent }} /></div>
             </li>
           ))}
