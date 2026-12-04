@@ -26,7 +26,6 @@ export function Footer() {
             <li><Link to="/updates">Changelog</Link></li>
             <li><Link to="/tools">All tools</Link></li>
             <li><Link to="/detector-source">Detector source</Link></li>
-            <li><Link to="/anti-tamper-inspector">Anti-tamper Inspector</Link></li>
             <li><Link to="/plans">Plans &amp; redeem</Link></li>
           </ul>
         </div>

@@ -1,6 +1,6 @@
 import type { PipelineOptions } from "./lua/pipeline";
 
-export type ToolMode = "deobfuscate" | "detect" | "rename" | "beautify" | "fetch";
+export type ToolMode = "deobfuscate" | "detect" | "inspect" | "rename" | "beautify" | "fetch";
 
 export interface Tool {
   slug: string;
@@ -54,6 +54,29 @@ export const TOOLS: Tool[] = [
     actionLabel: "Detect",
     mode: "detect",
     sample: "prometheus-builtin",
+    preset: DETECT_PRESET,
+  },
+  {
+    slug: "anti-tamper-inspector",
+    name: "Anti-tamper Inspector",
+    short: "Anti-tamper Inspector",
+    tagline: "Compare samples for likely anti-tamper checks and suspicious differences.",
+    description: "Static-only comparison for two or more Lua/Luau samples. Highlights heuristic integrity and runtime indicators and differing indicator lines without executing scripts or attempting a bypass.",
+    icon: "FileSearch",
+    accent: "#6a4d89",
+    tags: ["static analysis", "compare", "anti-tamper"],
+    highlights: [
+      "Compare two or more authorized samples side by side.",
+      "Highlights likely integrity, runtime, and instrumentation regions.",
+      "Shows exact-line differences containing known indicators.",
+      "Runs locally; never executes samples or generates bypasses.",
+    ],
+    runtime: "Browser",
+    engineId: "anti-tamper-inspector",
+    engineNote: "Static text comparison only; no code execution.",
+    actionLabel: "Inspect",
+    mode: "inspect",
+    sample: "clean-builtin",
     preset: DETECT_PRESET,
   },
   {

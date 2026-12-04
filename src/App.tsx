@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { ThemeProvider } from "./lib/theme";
 import { Header } from "./components/Header";
@@ -38,12 +38,13 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/tools" element={<ToolsPage />} />
               <Route path="/tool/fetcher" element={<FetcherPage />} />
+              <Route path="/tool/anti-tamper-inspector" element={<AntiTamperInspectorPage />} />
               <Route path="/tool/:slug" element={<ToolPage />} />
               <Route path="/api" element={<ApiDocsPage />} />
               <Route path="/updates" element={<UpdatesPage />} />
               <Route path="/detector-source" element={<DetectorSourcePage />} />
               <Route path="/plans" element={<PlansPage />} />
-              <Route path="/anti-tamper-inspector" element={<AntiTamperInspectorPage />} />
+              <Route path="/anti-tamper-inspector" element={<Navigate to="/tool/anti-tamper-inspector" replace />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </main>

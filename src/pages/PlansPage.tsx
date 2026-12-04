@@ -4,6 +4,18 @@ import { apiUrl } from "../lib/api";
 import { PLAN_TIERS, type PlanTier } from "../lib/plans";
 import { Panel } from "../components/DetectionReport";
 
+async function readPlanResponse(response: Response) {
+  const text = await response.text();
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Plan API returned a non-JSON response (HTTP ${response.status}). The API service needs its tier routes deployed before plans can be used.`);
+  }
+  if (!response.ok || !data?.ok) throw new Error(data?.error || `Plan API request failed (HTTP ${response.status}).`);
+  return data;
+}
+
 interface PlanStatus {
   tier: PlanTier;
   maxInputBytes: number;
@@ -22,8 +34,7 @@ export function PlansPage() {
   const loadPlan = useCallback(async () => {
     try {
       const response = await fetch(apiUrl("/api/plan"));
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error || "Plan status is unavailable.");
+      const data = await readPlanResponse(response);
       setPlan(data);
       setError("");
     } catch (err: any) {
@@ -44,8 +55,7 @@ export function PlansPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: code.trim() }),
       });
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error || "Could not redeem that code.");
+      const data = await readPlanResponse(response);
       setPlan(data.plan);
       setCode("");
       setMessage(data.message || "Tier code redeemed for this public IP.");
@@ -83,7 +93,7 @@ export function PlansPage() {
 
         <div style={{ marginTop: 24, display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
           <Panel title="Your current tier" icon={<Check size={13} />}>
-            <div className="mono" style={{ fontSize: 14, color: "var(--accent)" }}>{plan ? current.toUpperCase() : "Checking…"}</div>
+            <div className="mono" style={{ fontSize: 14, color: "var(--accent)" }}>{plan ? current.toUpperCase() : error ? "STATUS UNAVAILABLE" : "Checking…"}</div>
             {plan?.expiresAt && <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>Expires {new Date(plan.expiresAt).toLocaleString()}</p>}
             {!plan?.persistent && <p className="muted" style={{ marginTop: 10, fontSize: 12, lineHeight: 1.6 }}><Database size={12} style={{ verticalAlign: "middle", marginRight: 5 }} />Persistent code redemption is awaiting PostgreSQL configuration; Free limits still apply.</p>}
           </Panel>

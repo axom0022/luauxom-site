@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Ban, Binary, Braces, Download, Flame, Layers, Moon, Package, Radar, Server, Shield, Wand2, Activity, Gauge, CircleSlash } from "lucide-react";
+import { ArrowRight, Ban, Binary, Braces, Download, FileSearch, Flame, Layers, Moon, Package, Radar, Server, Shield, Wand2, Activity, Gauge, CircleSlash } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Tool } from "../lib/tools";
 
-const ICONS: Record<string, LucideIcon> = { Radar, Flame, Layers, Binary, Braces, Wand2, Moon, Shield, Server, Activity, Gauge, CircleSlash, Download, Package };
+const ICONS: Record<string, LucideIcon> = { Radar, Flame, Layers, Binary, Braces, Wand2, Moon, Shield, Server, Activity, Gauge, CircleSlash, Download, FileSearch, Package };
 
 export function toolIcon(name: string): LucideIcon { return ICONS[name] ?? Package; }
 
