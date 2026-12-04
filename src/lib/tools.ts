@@ -183,7 +183,7 @@ export const TOOLS: Tool[] = [
     short: "MoonSec",
     tagline: "Run the linked MoonSec static-analysis and source-lift pipeline.",
     description: "Uses axom0022's MoonSec implementation. Coverage depends on the input variant; unsupported wrappers are reported as unsupported and are not passed through the generic fallback under this tool selection.",
-    emblm: "/tool-icons/moonsec.jpeg",
+    emblem: "/tool-icons/moonsec.jpeg",
     icon: "Moon",
     accent: "#3d4a7a",
     tags: ["moonsec", "v2", "v3", "deobfuscate"],
