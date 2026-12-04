@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeftRight, ChevronDown, Cpu, Download, Github, Loader2, Play, RotateCcw, SlidersHorizontal, Trash2, Upload, Check, Ban } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Cpu, Download, Github, Loader2, Play, RotateCcw, SlidersHorizontal, Trash2, Upload, Check, Ban, Link2 } from "lucide-react";
 import { CodeEditor } from "../components/CodeEditor";
 import { CodeBlock } from "../components/CodeBlock";
 import { CopyButton } from "../components/CopyButton";
@@ -15,6 +15,7 @@ import type { PipelineOptions } from "../lib/lua/pipeline";
 import { download, formatBytes, formatNumber } from "../lib/format";
 import { NotFound } from "./NotFound";
 import { takeHandoff } from "../lib/handoff";
+import { apiUrl } from "../lib/api";
 
 type TabId = "output" | "report" | "detection" | "renames";
 
@@ -32,6 +33,30 @@ const OPTION_DEFS: { key: keyof PipelineOptions; label: string; hint: string }[]
   { key: "maximum", label: "Maximum recovery", hint: "Enable strongest recovery: dynamic hooks, differential check, and deeper multi-pass analysis" },
 ];
 
+type FoundUrl = { url: string; sources: string[]; webhook: boolean };
+
+function findUrls(input: string, result: ToolResult | null): FoundUrl[] {
+  const texts: [string, string][] = [
+    ["Input", input],
+    ["Output", result?.code || ""],
+    ["Report", result?.report ? JSON.stringify(result.report) : ""],
+    ["Processing details", result?.steps.map((step) => `${step.detail} ${step.error || ""}`).join("\n") || ""],
+  ];
+  const found = new Map<string, FoundUrl>();
+  for (const [source, text] of texts) {
+    for (const match of text.matchAll(/https?:\/\/[^\s"'<>`]+/gi)) {
+      let url = match[0].replace(/[.,;:!?]+$/, "");
+      while (url.endsWith(")") && (url.match(/\(/g)?.length || 0) < (url.match(/\)/g)?.length || 0)) url = url.slice(0, -1);
+      if (!url) continue;
+      const webhook = /(?:discord(?:app)?\.com\/api\/webhooks?\/|hooks\.slack\.com\/services\/|\/webhooks?(?:\/|[?#]|$))/i.test(url);
+      const entry = found.get(url) || { url, sources: [], webhook };
+      if (!entry.sources.includes(source)) entry.sources.push(source);
+      found.set(url, entry);
+    }
+  }
+  return [...found.values()];
+}
+
 export function ToolPage() {
   const { slug } = useParams();
   const tool = getTool(slug);
@@ -41,6 +66,7 @@ export function ToolPage() {
 
 function ToolWorkspace({ tool }: { tool: Tool }) {
   const [input, setInput] = useState("");
+  const [planLimit, setPlanLimit] = useState({ tier: "free", maxInputBytes: 1024 * 1024 });
   const [options, setOptions] = useState<PipelineOptions>(tool.preset);
   const [result, setResult] = useState<ToolResult | null>(null);
   const [running, setRunning] = useState(true);
@@ -55,6 +81,8 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
   const run = useCallback(async (source: string) => {
     const text = source ?? input;
     if (!text.trim()) { setError("Paste a script or load a sample first."); setResult(null); setRunning(false); return; }
+    const inputBytes = new TextEncoder().encode(text).byteLength;
+    if (inputBytes > planLimit.maxInputBytes) { setError(`Input is ${inputBytes.toLocaleString()} bytes; your ${planLimit.tier.toUpperCase()} tier limit is ${planLimit.maxInputBytes.toLocaleString()} bytes.`); setResult(null); setRunning(false); return; }
     setError(null);
     setRunning(true);
     await new Promise((r) => window.setTimeout(r, 16));
@@ -63,11 +91,19 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
       setResult(out);
       setTab(tool.mode === "detect" ? "detection" : out.code.trim() ? "output" : "report");
     } catch (err: any) {
-      setError(err?.message || "The engine threw an unexpected error.");
+      setError(err?.message || "The selected tool failed unexpectedly.");
     } finally {
       setRunning(false);
     }
-  }, [input, options, tool]);
+  }, [input, options, tool, planLimit]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(apiUrl("/api/plan")).then((response) => response.json()).then((data) => {
+      if (!cancelled && data?.ok && Number.isFinite(data.maxInputBytes)) setPlanLimit({ tier: String(data.tier || "free"), maxInputBytes: data.maxInputBytes });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +141,7 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
   }, []);
 
   const inputLines = useMemo(() => input.split("\n").length, [input]);
+  const urlEntries = useMemo(() => findUrls(input, result), [input, result]);
   const Icon = toolIcon(tool.icon);
   const others = TOOLS.filter((t) => t.slug !== tool.slug).slice(0, 3);
 
@@ -201,13 +238,13 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
           {result && (result.sourceRecovered === false || tool.engineId === 'wynfuscate') ? (
             <div role="status" style={{ border: "1px solid var(--warn)", background: "rgba(170,120,30,0.10)", color: "var(--fg)", padding: "10px 12px", fontSize: 12.5, lineHeight: 1.6 }}>
               <Cpu size={12} style={{ verticalAlign: "middle", marginRight: 6, color: "var(--warn)" }} />
-              {result.engine.label} produced a candidate in {Math.round(result.ms)} ms. This is not verified as original source or equivalent behavior; review the report before using it.
+              {tool.name} produced a candidate in {Math.round(result.ms)} ms. This is not verified as original source or equivalent behavior; review the report before using it.
             </div>
-          ) : result ? <div className="notice ok"><Cpu size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />Ran {result.engine.label} in {Math.round(result.ms)} ms</div> : null}
+          ) : result ? <div className="notice ok"><Cpu size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />Completed {tool.actionLabel.toLowerCase()} with {tool.name} in {Math.round(result.ms)} ms</div> : null}
 
           <div className="work-grid">
             <div>
-              <div className="pane-head"><span>Input, source script</span><span className="pane-head-meta">.lua .luau .txt</span></div>
+              <div className="pane-head"><span>Input, source script</span><span className="pane-head-meta">{planLimit.tier.toUpperCase()} · {new TextEncoder().encode(input).byteLength.toLocaleString()} / {planLimit.maxInputBytes.toLocaleString()} bytes</span></div>
               <CodeEditor value={input} onChange={setInput} placeholder="Paste your Lua or Luau script here" minHeight={420} ariaLabel={`${tool.name} input`} />
             </div>
             <div>
@@ -246,6 +283,37 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
             </div>
           </div>
 
+          {tool.mode === "deobfuscate" && result && (
+            <Panel
+              title="URLs"
+              icon={<Link2 size={13} />}
+              right={urlEntries.length > 0 ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span className="mono faint" style={{ fontSize: 10.5 }}>{urlEntries.length} found</span>
+                  <CopyButton text={urlEntries.map((entry) => entry.url).join("\n")} label="Copy all URLs" compact />
+                  <button type="button" className="copy-btn" onClick={() => download(`${tool.slug}-urls.txt`, `${urlEntries.map((entry) => entry.url).join("\n")}\n`)} title="Download all URLs" aria-label="Download all URLs"><Download size={12} /></button>
+                </div>
+              ) : undefined}
+            >
+              <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.6, marginBottom: 12 }}>
+                Links found in the input, output, report, and processing details. Webhook URLs are highlighted; open external links only if you trust their destination.
+              </p>
+              {urlEntries.length ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {urlEntries.map((entry, index) => (
+                    <div key={entry.url} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "9px 10px", border: `1px solid ${entry.webhook ? "rgba(177,73,205,0.55)" : "var(--line)"}`, background: entry.webhook ? "rgba(177,73,205,0.09)" : "var(--bg-sunken)" }}>
+                      <span className="chip mono" style={{ fontSize: 9.5, color: entry.webhook ? "#a23cbd" : "var(--fg-3)", borderColor: entry.webhook ? "rgba(177,73,205,0.55)" : "var(--line)" }}>{entry.webhook ? "WEBHOOK" : "URL"}</span>
+                      <a href={entry.url} target="_blank" rel="noreferrer noopener" className="mono" style={{ flex: "1 1 280px", minWidth: 0, overflowWrap: "anywhere", fontSize: 11.5, lineHeight: 1.5, color: entry.webhook ? "#a23cbd" : "var(--accent)" }}>{entry.url}</a>
+                      <span className="mono faint" style={{ fontSize: 9.5 }}>{entry.sources.join(" · ")}</span>
+                      <CopyButton text={entry.url} label="Copy URL" compact />
+                      <button type="button" className="copy-btn" onClick={() => download(`${tool.slug}-url-${index + 1}.txt`, `${entry.url}\n`)} title="Download this URL" aria-label={`Download URL ${index + 1}`}><Download size={12} /></button>
+                    </div>
+                  ))}
+                </div>
+              ) : <div className="empty-pane" style={{ minHeight: 90 }}>No URLs found in the input, output, or report.</div>}
+            </Panel>
+          )}
+
           <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", paddingTop: 8 }}>
             <Panel title="What this tool does">
               <ul className="signal-list">
@@ -256,7 +324,7 @@ function ToolWorkspace({ tool }: { tool: Tool }) {
               <div className="kv-grid" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
                 <Metric label="Action" value={tool.actionLabel} highlight />
                 <Metric label="Runtime" value={tool.runtime} />
-                <Metric label="Engine" value={tool.engineId} />
+                <Metric label="Tool identifier" value={tool.engineId} />
                 <Metric label="Availability" value="Available" highlight />
               </div>
               {tool.repoUrl && <p style={{ marginTop: 14 }}><a href={tool.repoUrl} target="_blank" rel="noreferrer noopener" className="btn btn-ghost btn-sm"><Github size={13} /> View reference</a></p>}

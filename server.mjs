@@ -6,10 +6,15 @@ import fsSync from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { Pool } from 'pg';
+import { createPlanManager, PLAN_LIMITS } from './server/plans.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.set('trust proxy', 1);
+const planPool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 }) : null;
+planPool?.on('error', error => console.error('Plan database connection error:', error.message));
+const planManager = createPlanManager({ pool: planPool, ipHashSecret: process.env.IP_HASH_SECRET || '', ownerPasswordHash: process.env.OWNER_PASSWORD_HASH || '' });
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
 app.use(cors({
   origin(origin, callback) {
@@ -17,7 +22,7 @@ app.use(cors({
     return callback(null, false);
   },
 }));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '20mb' }));
 
 const buckets = new Map();
 function ipRateLimit({ limit, windowMs }) {
@@ -34,9 +39,81 @@ function ipRateLimit({ limit, windowMs }) {
     next();
   };
 }
-setInterval(() => { const now = Date.now(); for (const [key, value] of buckets) if (now >= value.resetAt) buckets.delete(key); }, 60_000).unref();
+setInterval(() => { const now = Date.now(); for (const [key, value] of buckets) if (now >= value.resetAt) buckets.delete(key); for (const [key, value] of ownerCreateAttempts) if (now >= value.resetAt) ownerCreateAttempts.delete(key); }, 60_000).unref();
 app.use('/api', (req, res, next) => req.method === 'POST' ? ipRateLimit({ limit: 40, windowMs: 60_000 })(req, res, next) : next());
-app.use('/api/deobfuscate', ipRateLimit({ limit: 12, windowMs: 5 * 60_000 }));
+app.use('/api', async (req, res, next) => {
+  if (req.method !== 'POST' || typeof req.body?.source !== 'string') return next();
+  try {
+    const plan = await planManager.getPlan(req);
+    req.planInfo = plan;
+    const inputBytes = Buffer.byteLength(req.body.source, 'utf8');
+    if (inputBytes > plan.maxInputBytes) {
+      return res.status(413).json({ ok: false, error: `Input exceeds the ${plan.tier} tier limit.`, tier: plan.tier, inputBytes, maxInputBytes: plan.maxInputBytes });
+    }
+    next();
+  } catch (error) {
+    if (!planManager.persistent) return next();
+    return res.status(503).json({ ok: false, error: 'Plan storage is temporarily unavailable; retry shortly.' });
+  }
+});
+app.use('/api/deobfuscate', async (req, res, next) => {
+  if (req.method !== 'POST') return next();
+  const requestedTool = String(req.body?.tool || 'auto').toLowerCase();
+  if (!['auto', 'generic', 'universal', 'any'].includes(requestedTool)) return next();
+  try {
+    const plan = req.planInfo || await planManager.getPlan(req);
+    const cooldown = await planManager.takeGenericCooldown(req, plan.tier);
+    if (!cooldown.allowed) {
+      res.setHeader('Retry-After', String(cooldown.retryAfter));
+      return res.status(429).json({ ok: false, error: `Generic recovery is cooling down for ${cooldown.retryAfter} more seconds.`, retryAfterSeconds: cooldown.retryAfter, tier: plan.tier });
+    }
+    next();
+  } catch (error) {
+    return res.status(503).json({ ok: false, error: 'Plan service is temporarily unavailable; retry shortly.' });
+  }
+});
+const ownerCreateAttempts = new Map();
+
+app.get('/api/plan', async (req, res) => {
+  try {
+    const plan = await planManager.getPlan(req);
+    res.json({ ok: true, ...plan, plans: PLAN_LIMITS });
+  } catch (error) {
+    res.status(503).json({ ok: false, error: 'Plan status is temporarily unavailable.' });
+  }
+});
+
+app.post('/api/plan/redeem', async (req, res) => {
+  try {
+    const result = await planManager.redeemCode(req, req.body?.code);
+    res.json({ ok: true, ...result, message: result.alreadyOnTier ? 'This IP already has an equal or higher active tier.' : 'Tier code redeemed for this public IP.' });
+  } catch (error) {
+    const unavailable = !planManager.persistent || /DATABASE_URL|IP_HASH_SECRET|storage/i.test(String(error?.message || error));
+    res.status(unavailable ? 503 : 400).json({ ok: false, error: unavailable ? 'Tier-code service is unavailable until secure plan storage is configured.' : String(error?.message || 'Could not redeem that code.') });
+  }
+});
+
+app.post('/api/owner/codes', async (req, res) => {
+  const now = Date.now();
+  const ip = String(req.ip || req.socket.remoteAddress || 'unknown');
+  const bucket = ownerCreateAttempts.get(ip);
+  if (bucket && now < bucket.resetAt && bucket.count >= 5) {
+    res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
+    return res.status(429).json({ ok: false, error: 'Owner action limit reached. Try again later.' });
+  }
+  const nextBucket = !bucket || now >= bucket.resetAt ? { count: 0, resetAt: now + 15 * 60_000 } : bucket;
+  nextBucket.count += 1;
+  ownerCreateAttempts.set(ip, nextBucket);
+  if (!planManager.persistent || !process.env.OWNER_PASSWORD_HASH || (process.env.IP_HASH_SECRET || '').length < 32) return res.status(503).json({ ok: false, error: 'Owner code creation requires DATABASE_URL, IP_HASH_SECRET (32+ characters), and OWNER_PASSWORD_HASH configuration.' });
+  if (!planManager.verifyOwnerPassword(req.body?.password)) return res.status(401).json({ ok: false, error: 'Owner password was not accepted.' });
+  try {
+    const created = await planManager.createCode({ tier: req.body?.tier, usesLimit: req.body?.usesLimit, expiresAt: req.body?.expiresAt });
+    res.status(201).json({ ok: true, ...created });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: String(error?.message || 'Could not create tier code.') });
+  }
+});
+
 app.get('/healthz', (_req, res) => res.json({ ok: true, service: 'luauxom-api' }));
 
 const bundledToolsDir = path.join(__dirname, 'vendor', 'tools');
@@ -77,7 +154,7 @@ function detect(src) {
   const head = src.slice(0, 4000);
   const body = src.slice(0, 400000);
 
-  // --- explicit vendor banners (ordered by specificity) ---
+
   if (m(/This file was generated using Luraph/i)) add('luraph','Luraph',95,['Luraph generator header']);
   if (m(/PSU Obfuscator|psu\.dev|discord\.gg\/psu/i)) add('psu','PSU 4.0',95,['PSU banner string']);
   if (m(/MoonSec|protected with MoonSec/i)) add('moonsec','MoonSec V2 V3',95,['MoonSec header']);
@@ -95,8 +172,8 @@ function detect(src) {
   if (m(/MoonVeil|moonveil/i)) add('moonveil','MoonVeil',85,['MoonVeil marker']);
   if (m(/wYnFuscate|wynfuscate/i)) add('wynfuscate','wYnFuscate',85,['wYnFuscate marker']);
 
-  // --- structural fingerprints (Prometheus family must be checked before VM heuristics,
-  //     because the Prometheus string-table form also trips generic VM detectors) ---
+
+
   const promTable = /return\s*\(?\s*function\s*\(\.\.\.\)\s*local\s+\w+\s*=\s*\{\s*"[^"]{4,}"\s*[,;]/.test(head)
     || /^\s*return\s*\(?function\s*\(\.\.\.\)\s*local\s+\w+\s*=\s*\{/.test(head);
   const promMarkers = [
@@ -130,9 +207,9 @@ async function deobfPromAxom(source) {
   const outFile = tmpFile('.lua');
   await fs.writeFile(inFile, source);
   try {
-    // Prefer the semantic pipeline bridge: it applies the same 11 steps as the
-    // stock CLI but survives salted / modified Prometheus VMs and restores
-    // global constructor names (Vector3, Color3, ...) that the CLI truncates.
+
+
+
     const br = deobfPromBridge(source);
     if (br.ok) return { ...br, engine: 'axom0022/prometheus-deobfuscator-byaxom' };
     const r = await runCmd('node', [PROM_AXOM, inFile, '-o', outFile], { cwd: path.dirname(PROM_AXOM), timeout: 120000 });
@@ -161,7 +238,7 @@ async function deobfPromProstone(source) {
 }
 
 async function deobfMoonSec(source) {
-  // MoonSec axom python tool - best effort (needs native binaries for full devirt)
+
   const inFile = tmpFile('.lua');
   const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'moonsec-'));
   const outFile = path.join(outDir, 'out.lua');
@@ -170,7 +247,7 @@ async function deobfMoonSec(source) {
     const r = await runCmd('python3', [path.join(TOOLS_DIR,'moonsec-axom','rundevirtv2static.py'), inFile, outDir, outFile], { cwd: path.join(TOOLS_DIR,'moonsec-axom'), timeout: 120000 });
     let out = '';
     try { out = await fs.readFile(outFile, 'utf8'); } catch {}
-    // also look for any .lua in outDir
+
     if (!out) {
       try {
         const files = await fs.readdir(outDir);
@@ -184,9 +261,9 @@ async function deobfMoonSec(source) {
   }
 }
 
-// Returns true when the text is already formatted well enough that a naive
-// re-indent would destroy structure (e.g. devirtualiser output with nested
-// tables and multi-line call arguments).
+
+
+
 function isAlreadyFormatted(src) {
   const lines = src.split('\n');
   if (lines.length < 12) return false;
@@ -293,16 +370,16 @@ const UA_POOL = [
 
 function normalizeTarget(input) {
   let t = String(input||'').trim();
-  // extract URL from text
+
   const m = t.match(/https?:\/\/[^\s"'<>]+/);
   if (m) t = m[0];
-  // github blob -> raw
+
   t = t.replace(/^https:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/(.+)$/,'https://raw.githubusercontent.com/$1/$2/$3');
-  // gist -> raw
+
   t = t.replace(/^https:\/\/gist\.github\.com\/([^\/]+)\/([a-f0-9]+)\/?$/,'https://gist.githubusercontent.com/$1/$2/raw');
-  // pastebin -> raw
+
   t = t.replace(/^https:\/\/pastebin\.com\/([A-Za-z0-9]+)$/,'https://pastebin.com/raw/$1');
-  // hastebin-like
+
   t = t.replace(/^https:\/\/hastebin\.com\/([A-Za-z0-9]+)$/,'https://hastebin.com/raw/$1');
   return t;
 }
@@ -349,7 +426,7 @@ function runRobloxSandbox(source, scriptKey='', httpResponses=[]) {
   const wrapper = path.join(dir, 'wrapper.lua');
   const respFile = path.join(dir, 'responses.lua');
   fsSync.writeFileSync(target, source, 'utf8');
-  // write responses as lua table
+
   const respLua = 'return {\n' + (httpResponses||[]).map(r => `  {url=${luaStringLiteral(r.url)}, method=${luaStringLiteral(r.method||'GET')}, status=${Number(r.status||200)}, body=${luaStringLiteral(r.body||'')}},`).join('\n') + '\n}\n';
   fsSync.writeFileSync(respFile, respLua, 'utf8');
   const mock = fsSync.readFileSync(path.join(TOOLS_DIR, 'roblox-mock.lua'), 'utf8');
@@ -372,7 +449,7 @@ async function runSandboxWithReplay(source, scriptKey='', attempts=[]) {
     const cap = sb.capture || {};
     const http = Array.isArray(cap.http) ? cap.http : [];
     attempts.push({ strategy:'roblox-sandbox', pass, ok:true, capturedHttp: http.length, capturedLoads: Array.isArray(cap.loads)?cap.loads.length:cap.loads });
-    // fetch any unseen URLs
+
     let added = false;
     for (const h of http) {
       const u = String(h.url||'');
@@ -387,7 +464,7 @@ async function runSandboxWithReplay(source, scriptKey='', attempts=[]) {
         attempts.push({ strategy:'sandbox-replay-fetch', pass, url:u, ok:false, error:String(e) });
       }
     }
-    // if we got loadstring captures, return immediately
+
     if (cap.loads && Array.isArray(cap.loads) && cap.loads.some(s=>String(s).trim().length>30)) break;
     if (!added) break;
   }
@@ -409,7 +486,7 @@ async function resolveJNKIE(text, scriptKey, attempts) {
     return { resolved: false, info, needsKey: true, message: 'JNKIE loader detected. A valid SCRIPT_KEY is required to recover the protected script. Provide script_key in the request.' };
   }
 
-  // Step 1: POST key to delivery endpoint
+
   try {
     const r = await tryFetchOnce(info.deliveryUrl, {
       method: 'POST',
@@ -420,24 +497,24 @@ async function resolveJNKIE(text, scriptKey, attempts) {
     attempts.push({ strategy:'jnkie-delivery-post', url: info.deliveryUrl, status:r.status, ok:r.ok, bytes:Buffer.byteLength(r.text) });
     const body = (r.text || '').trim();
 
-    // Error/denied
+
     if ([400,401,403].includes(r.status)) {
       return { resolved: false, info, error: `JNKIE delivery denied (HTTP ${r.status}): ${body.slice(0,300)}` };
     }
 
-    // Direct script body
+
     if (r.status === 200 && body && !/^https?:\/\//i.test(body) && !body.startsWith('LDR-')) {
       return { resolved: true, info, output: r.text, finalUrl: info.deliveryUrl };
     }
 
-    // Body contains URL
+
     if (r.status === 200 && /^https?:\/\//i.test(body)) {
       const r2 = await tryFetchOnce(body, { headers: { 'User-Agent': UA_POOL[3], 'Accept': '*/*' }, timeout: 20000 });
       attempts.push({ strategy:'jnkie-delivery-url', url: body, status:r2.status, ok:r2.ok, bytes:Buffer.byteLength(r2.text) });
       if (r2.ok && r2.text.trim()) return { resolved: true, info, output: r2.text, finalUrl: r2.url || body };
     }
 
-    // Redirect
+
     if ([301,302,303,307,308].includes(r.status)) {
       const loc = r.headers['location'] || r.headers['Location'];
       if (loc && /^https?:\/\//i.test(loc)) {
@@ -447,7 +524,7 @@ async function resolveJNKIE(text, scriptKey, attempts) {
       }
     }
 
-    // Sometimes body has URL on a line
+
     const m = body.match(/https?:\/\/[^\s"'<>]+/);
     if (m) {
       const r2 = await tryFetchOnce(m[0], { headers: { 'User-Agent': UA_POOL[3], 'Accept': '*/*' }, timeout: 20000 });
@@ -471,7 +548,7 @@ async function resolveLuarmor(text, scriptKey, attempts) {
 
 function extractFlowAuthUrls(text) {
   const urls = new Set();
-  // decode long decimal-escaped strings
+
   const strRe = /"((?:\\[0-9]{1,3}){20,})"/g;
   let m;
   while ((m = strRe.exec(text))) {
@@ -480,7 +557,7 @@ function extractFlowAuthUrls(text) {
       if (/^https?:\/\//i.test(dec)) urls.add(dec);
     } catch {}
   }
-  // plain URLs
+
   const plain = text.match(/https?:\/\/[^\s"'<>]+/g) || [];
   for (const u of plain) if (/flowauth/i.test(u)) urls.add(u);
   return Array.from(urls);
@@ -492,7 +569,7 @@ async function resolveFlowAuth(text, scriptKey, attempts) {
   info.decodedUrls = urls.slice(0,10);
   const key = String(scriptKey || '').trim();
 
-  // Fetch runtime URLs if found
+
   let runtimeCode = null;
   for (const u of urls) {
     try {
@@ -509,7 +586,7 @@ async function resolveFlowAuth(text, scriptKey, attempts) {
     }
   }
 
-  // If we got runtime and have key, try sandbox replay on runtime
+
   if (runtimeCode && key) {
     try {
       const sb = await runSandboxWithReplay(runtimeCode, key, attempts);
@@ -623,7 +700,7 @@ app.post('/api/fetcher', async (req,res) => {
   let finalUrl = best.url;
   let recoveryNote = null;
 
-  // Bootstrapper recovery
+
   if (isJNKIE) {
     resolved = await resolveJNKIE(extracted, scriptKey, attempts);
     if (resolved.resolved && resolved.output) {
@@ -641,7 +718,7 @@ app.post('/api/fetcher', async (req,res) => {
     recoveryNote = resolved.message || 'Luarmor loader detected.';
   }
 
-  // Advanced Roblox sandbox execution with HTTP replay
+
   if (!resolved?.resolved) {
     try {
       const looksExecutableLoader = /loadstring|game:HttpGet|HttpGetAsync|request\s*\(|syn\.request|http\.request|getgenv|SCRIPT_KEY|script_key|credential/i.test(finalOutput);
@@ -668,7 +745,7 @@ app.post('/api/fetcher', async (req,res) => {
     }
   }
 
-  // Generic auto-follow: if small loader with obvious remote script URL, follow one hop
+
   if (!resolved?.resolved) {
     const loaderUrls = Array.from(new Set((finalOutput.match(/https?:\/\/[^\s"'<>]+/g)||[]))).filter(u => !/luarmor\.net\/files\/v\d+\/loaders/i.test(u));
     const isSmallLoader = Buffer.byteLength(finalOutput) < 8000;
@@ -741,8 +818,8 @@ function encodeLuaString(val) {
   }
   return out+'"';
 }
-// Upstream Axom integrations. Voltfuscator's CLI has a strict source-recovery gate;
-// do not treat analysis artifacts or unchanged input as recovered output.
+
+
 function deobfVoltfuscator(src) {
   const dir = tmpdir();
   const inFile = path.join(dir, 'input.lua');
@@ -762,8 +839,8 @@ function deobfVoltfuscator(src) {
   return { ok: false, engine: 'axom0022/voltfuscator-deobfuscator-byaxom', error: 'Voltfuscator did not complete full source recovery for this input.', log: log.slice(-12000) };
 }
 
-// MoonVeil upstream is intentionally a profile/candidate toolkit. Surface its
-// report and candidate status; never describe its candidate export as verified source.
+
+
 function deobfMoonveil(src) {
   if (Buffer.byteLength(src) > 3_000_000) return { ok: false, engine: 'axom0022/moonveil-deobfuscator-byaxom', error: 'MoonVeil tool limit is 3 MB per input.', log: '' };
   const dir = tmpdir();
@@ -790,7 +867,7 @@ function deobfMoonveil(src) {
   return { ok: false, engine: 'axom0022/moonveil-deobfuscator-byaxom', error: String(exported.blocked_by || report.limitation || report.error || 'No readable candidate was exported.'), log: log.slice(-12000), report };
 }
 
-// Real engine runners
+
 function deobfLuaObfMemcpython(src) {
   const dir = tmpdir();
   const inFile = path.join(dir, 'input.lua');
@@ -813,7 +890,7 @@ function deobfLuaObfAxom(src) {
     const out = fsSync.readFileSync(outFile,'utf8');
     if (out.trim()) return { ok:true, engine:'axom0022/luaobfuscator-deobf-byaxom', output: out, log };
   }
-  // try memcpython real engine as alternative
+
   const r2 = deobfLuaObfMemcpython(src);
   if (r2.ok) return r2;
   return { ok:false, engine:'axom0022/luaobfuscator-deobf-byaxom', error:'luaobfuscator-deobf-byaxom failed to produce output', log: log + '\n' + (r2.log||'') };
@@ -830,7 +907,7 @@ function deobf77fuscator(src) {
     const out = fsSync.readFileSync(outFile,'utf8');
     if (out.trim()) return { ok:true, engine:'axom0022/77fuscator-deobfuscator-byaxom', output: out, log };
   }
-  // CLI stdout is diagnostics only; never present it as deobfuscated source.
+
   return { ok:false, engine:'axom0022/77fuscator-deobfuscator-byaxom', error:'77fuscator did not write a source output file for this input.', log }; 
 }
 
@@ -908,7 +985,7 @@ function deobfCaoMod(src) {
     const out = fsSync.readFileSync(outFile,'utf8');
     if (out.trim()) return { ok:true, engine:'caomod2077/Deobfuscator-Luraph-V15', output: out, log };
   }
-  // deob.js may write to a different location
+
   const alt = inFile.replace(/\.lua$/, '.deobf.lua');
   if (fsSync.existsSync(alt)) { const out=fsSync.readFileSync(alt,'utf8'); if(out.trim()) return { ok:true, engine:'caomod2077/Deobfuscator-Luraph-V15', output: out, log }; }
   return { ok:false, engine:'caomod2077/Deobfuscator-Luraph-V15', error:'CaoMod Luraph deobfuscator failed to produce output', log };
@@ -992,8 +1069,8 @@ function deobfWynfuscate(src) {
   const r = spawnSync('python3', ['wynfuscate_deobfuscator.py', inFile, '-o', outDir], { cwd:path.join(TOOLS_DIR, 'wynfuscate-axom'), encoding:'utf8', maxBuffer:20*1024*1024, timeout:180000 });
   const log = (r.stdout||'') + (r.stderr||'');
   try {
-    // The upstream writes many .txt diagnostics (string pools, IR, disassembly).
-    // Only its explicit lifted-source artifact is eligible for output.
+
+
     const candidates = fsSync.readdirSync(outDir).filter(f => /\.deobf\.(?:lua|luau)$/i.test(f));
     for (const f of candidates) {
       const out = fsSync.readFileSync(path.join(outDir, f), 'utf8');
@@ -1033,8 +1110,8 @@ function deobfJayfuscator(src) {
   return { ok:false, engine:'qkaspqq/jayfuscator-deobf', error:'Jayfuscator deobfuscator failed to produce output', log };
 }
 
-// EVIL AXE Studios V2 / salted Prometheus VMs: the stock CLI rejects them because
-// the string table is salted, so route through the semantic pipeline directly.
+
+
 function deobfPromBridge(src) {
   const dir = tmpdir();
   const inFile = path.join(dir, 'input.lua');
@@ -1123,15 +1200,15 @@ app.post('/api/deobfuscate', async (req,res) => {
 
     r = await runByTool();
 
-    // Auto mode is generic-first and never dispatches to a family-specific
-    // deobfuscator. Specialized engines are used only when the caller explicitly
-    // selects one by name.
+
+
+
 
     if (r && r.ok && r.output && r.output.trim()) {
       let output = r.output;
       if (!r.preserveFormat) {
-        // normalize top header for legacy engines; tools that already emit structured
-        // candidate/report output can opt out to preserve their attribution and layout.
+
+
         const luauxomHeader = `--[[ deobfuscated by LuauXom Site Generic Deobfuscator\n\nour yt : https://youtube.com/@axos0022\n\nour discord (LuauXom server) : https://discord.gg/hX4sbTbXyM\n\n]]\n\n`;
         output = output.replace(/^\s*(--\[\[[\s\S]*?\]\]\s*)/,'').replace(/^\s*(--.*\n)+/,'');
         output = luauxomHeader + output.trimStart();
@@ -1147,11 +1224,11 @@ app.post('/api/deobfuscate', async (req,res) => {
 
     if (req.__noGenericFallback && r && !r.ok) {
       return res.status(422).json({ ok: false, tool, engine: r.engine, ms: Date.now()-t0,
-        error: r.error || 'Selected upstream engine did not produce an output.', log: r.log || '', report: r.report || null,
+        error: r.error || 'Selected upstream tool did not produce an output.', log: r.log || '', report: r.report || null,
         sourceRecovered: false, detection: det });
     }
 
-    // Real generic engine fallback for unknown/unsupported obfuscators (not static browser fallback)
+
     const isGeneric = !!req.__genericTool || ['auto','generic','universal','any'].includes(String(tool||'').toLowerCase());
     const gMax = !!(req.__maxMode || req.body?.options?.maximum || req.body?.options?.max) || isGeneric;
     const optDyn = req.body?.options?.dynamic;
@@ -1161,35 +1238,35 @@ app.post('/api/deobfuscate', async (req,res) => {
     const g = await deobfGeneric(src, { dynamic: useDynamic, differential: useDiff, maximum: gMax, scriptKey: req.body?.script_key || req.body?.options?.scriptKey || "" });
     if (g && g.ok && g.output && g.output.trim()) {
       let output = g.output;
-      // Devirtualised output is already emitted with correct formatting; a naive
-      // re-indent would flatten nested tables and call arguments.
+
+
       const alreadyFormatted = !!g.report?.vm_devirtualized || isAlreadyFormatted(output);
       if (req.body?.format !== false && !alreadyFormatted) output = beautifyLua(output);
       if (req.body?.rename) { const rr = renameLua(output); output = rr.code; }
-      return res.json({ ok:true, tool, engine: g.engine, ms: Date.now()-t0, output, log: (r?.log||'') + '\n' + (g.log||''), detection: det, report: g.report || null, note: g.report?.vm_devirtualized ? 'VM devirtualised to source by the Prometheus semantic pipeline.' : 'Processed by real generic multi-pass engine.' });
+      return res.json({ ok:true, tool, engine: g.engine, ms: Date.now()-t0, output, log: (r?.log||'') + '\n' + (g.log||''), detection: det, report: g.report || null, note: g.report?.vm_devirtualized ? 'VM devirtualised to source by the Prometheus semantic pipeline.' : 'Processed by real generic multi-pass recovery.' });
     }
-    // Last-resort: try generic with dynamic if not already tried
+
     if (!(req.body?.options?.dynamic || gMax)) {
       const g2 = await deobfGeneric(src, { dynamic: true, differential: true, maximum: true, scriptKey: req.body?.script_key || req.body?.options?.scriptKey || "" });
       if (g2 && g2.ok && g2.output && g2.output.trim()) {
         let output = g2.output;
         if (req.body?.format !== false && !g2.report?.vm_devirtualized && !isAlreadyFormatted(output)) output = beautifyLua(output);
         if (req.body?.rename) { const rr = renameLua(output); output = rr.code; }
-        return res.json({ ok:true, tool, engine: g2.engine, ms: Date.now()-t0, output, log: (r?.log||'') + '\n' + (g?.log||'') + '\n' + (g2.log||''), detection: det, report: g2.report || null, note: g2.report?.vm_devirtualized ? 'VM devirtualised to source by the Prometheus semantic pipeline.' : 'Processed by real generic multi-pass engine with dynamic fallback.' });
+        return res.json({ ok:true, tool, engine: g2.engine, ms: Date.now()-t0, output, log: (r?.log||'') + '\n' + (g?.log||'') + '\n' + (g2.log||''), detection: det, report: g2.report || null, note: g2.report?.vm_devirtualized ? 'VM devirtualised to source by the Prometheus semantic pipeline.' : 'Processed by real generic multi-pass recovery with dynamic fallback.' });
       }
     }
 
-    const errMsg = r?.error || r?.log || g?.error || `No real engine could process tool "${tool}".`;
+    const errMsg = r?.error || r?.log || g?.error || `No recovery tool could process "${tool}".`;
     const errFooter = [
       '',
       '--[[ LuauXom Deobfuscation Error Report',
       `Tool: ${tool}`,
-      `Engine: ${r?.engine || g?.engine || 'none'}`,
+      `Tool: ${r?.engine || g?.engine || 'none'}`,
       `Error: ${String(errMsg).slice(0,2000)}`,
       'Missing/Unresolved:',
-      ' - No real engine produced a verified deobfuscated output for this input.',
+      ' - No recovery tool produced a verified deobfuscated output for this input.',
       ' - The input may be VM-protected, key-gated, runtime-gated, or require a specialized devirtualizer.',
-      ' - Try Generic with Dynamic/Maximum options, provide script key if required, or use the appropriate specialized engine.',
+      ' - Try Generic with Dynamic/Maximum options, provide script key if required, or select the appropriate specialized tool.',
       'Notes:',
       ` - ${(r?.log||'').slice(0,500).replace(/\n/g,' ')}`,
       ` - ${(g?.log||'').slice(0,500).replace(/\n/g,' ')}`,

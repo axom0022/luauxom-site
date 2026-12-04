@@ -3,6 +3,13 @@ import type { StepLog } from "../lib/lua/pipeline";
 import { formatMs } from "../lib/format";
 import { Panel } from "./DetectionReport";
 
+function cleanLabel(text: string) {
+  return text.replace(/\bengines?\b/gi, (word) => {
+    const replacement = /s$/i.test(word) ? "tools" : "tool";
+    return word[0] === word[0].toUpperCase() ? replacement[0].toUpperCase() + replacement.slice(1) : replacement;
+  });
+}
+
 function StepIcon({ state }: { state: "changed" | "noop" | "skipped" | "error" }) {
   const styles: Record<string, { border: string; color: string; node: React.ReactNode }> = {
     changed: { border: "var(--accent)", color: "var(--accent)", node: <Check size={12} /> },
@@ -27,14 +34,14 @@ export function StepReport({ steps, totalMs }: { steps: StepLog[]; totalMs: numb
               <StepIcon state={state} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 12px", alignItems: "baseline" }}>
-                  <span style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 600, color: "var(--fg)" }}>{step.label}</span>
+                  <span style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 600, color: "var(--fg)" }}>{cleanLabel(step.label)}</span>
                   <span className="mono faint" style={{ fontSize: 10.5 }}>
                     {step.skipped ? "skipped" : formatMs(step.ms)}
                     {step.count > 0 && <span style={{ marginLeft: 8, color: "var(--accent)" }}>Δ {step.count.toLocaleString()}</span>}
                   </span>
                 </div>
                 <p className="mono" style={{ marginTop: 2, fontSize: 11.5, lineHeight: 1.6, color: step.error ? "var(--danger)" : "var(--fg-2)" }}>
-                  {step.error ? `error: ${step.error}` : step.detail}
+                  {step.error ? `error: ${cleanLabel(step.error)}` : cleanLabel(step.detail)}
                 </p>
               </div>
             </li>

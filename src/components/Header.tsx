@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Github, Menu, Moon, Sun, X } from "lucide-react";
+import { Github, Menu, MessageCircle, Moon, Sun, X } from "lucide-react";
 import { LogoMark, Wordmark } from "./Logo";
 import { useTheme } from "../lib/theme";
 
 const NAV = [
   { to: "/", label: "Home", end: true },
   { to: "/tools", label: "Tools" },
-  { to: "/repos", label: "Repositories" },
+  { to: "/anti-tamper-inspector", label: "Inspector" },
+  { to: "/plans", label: "Plans" },
   { to: "/api", label: "API" },
   { to: "/updates", label: "Updates" },
 ];
@@ -38,6 +39,9 @@ export function Header() {
           <button type="button" className="icon-btn" onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
             {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           </button>
+          <a href="https://discord.gg/hX4sbTbXyM" target="_blank" rel="noreferrer noopener" className="btn btn-ghost btn-sm hide-sm">
+            <MessageCircle size={13} /> Discord
+          </a>
           <a href="https://github.com/axom0022" target="_blank" rel="noreferrer noopener" className="btn btn-ghost btn-sm hide-sm">
             <Github size={13} /> GitHub
           </a>

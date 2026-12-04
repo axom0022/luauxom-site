@@ -97,7 +97,7 @@ export async function getSamples(): Promise<Sample[]> {
   return [...BUILTIN, ...REAL_SAMPLES];
 }
 
-export const SAMPLES: Sample[] = BUILTIN; // initial sync fallback
+export const SAMPLES: Sample[] = BUILTIN;
 
 export function getSample(id: string): Sample | undefined {
   return [...BUILTIN, ...REAL_SAMPLES].find((s) => s.id === id) || BUILTIN.find(s => s.id.includes(id)) || BUILTIN[0];

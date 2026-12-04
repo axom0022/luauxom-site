@@ -63,7 +63,7 @@ async function runFetcher(source: string, options?: any): Promise<ToolResult> {
     steps.push({ id: "fetch", label: "Fetch loader", ms: performance.now()-t0, count: 0, detail: String(e?.message || e), error: String(e?.message || e) });
   }
 
-  // fallback direct fetch
+
   try {
     const res = await fetch(url, { method: "GET" });
     const text = await res.text();
@@ -105,7 +105,7 @@ export async function runTool(tool: Tool, source: string, opts?: { options?: Pip
         body: JSON.stringify({ source, format: options.format }),
       });
       const data = await resp.json().catch(() => null);
-      const steps: StepLog[] = [{ id: "rename", label: "Renamer", ms: performance.now()-t0, count: 1, detail: data?.ok ? `Ran ${data.engine || 'renamer'}.` : String(data?.error || 'Renamer failed') , error: data?.ok ? undefined : String(data?.error || 'Renamer failed') }];
+      const steps: StepLog[] = [{ id: "rename", label: "Renamer", ms: performance.now()-t0, count: 1, detail: data?.ok ? 'Renaming completed.' : String(data?.error || 'Renamer failed') , error: data?.ok ? undefined : String(data?.error || 'Renamer failed') }];
       let code = data?.ok && data.output ? String(data.output) : source;
       if (data?.ok && options.banner) code = "-- Renamed with LuauXom Site\n" + code;
       return mkResult(source, steps, source, code, performance.now()-t0, { id: "renamer", label: data?.engine || "LuauXom Site Renamer", repo: tool.repoUrl, error: data?.ok ? undefined : String(data?.error || 'Renamer failed'), progress: [data?.ok ? "Renamed identifiers" : "Error"] });
@@ -123,7 +123,7 @@ export async function runTool(tool: Tool, source: string, opts?: { options?: Pip
   }
 
   const t0 = performance.now();
-  // Backend real engine only - no browser fallback, no static pass
+
   try {
     const resp = await fetch(apiUrl('/api/deobfuscate'), {
       method: 'POST',
@@ -138,28 +138,28 @@ export async function runTool(tool: Tool, source: string, opts?: { options?: Pip
       const report = data.report || null;
       const sourceRecovered = data.sourceRecovered ?? report?.recovery_complete ?? null;
       const detail = sourceRecovered === false
-        ? `Ran ${data.engine || tool.engineNote}. Candidate exported; original-source recovery and equivalence are not verified.`
+        ? 'Candidate output returned; source recovery and behavioral equivalence are not verified.'
         : tool.engineId === 'wynfuscate'
-          ? `Ran ${data.engine || tool.engineNote}. Lifted Lua candidate exported; equivalence is not verified.`
-          : `Ran ${data.engine || tool.engineNote}.`;
+          ? 'Lifted Lua candidate returned; behavioral equivalence is not verified.'
+          : `${tool.name} completed.`;
       const steps: StepLog[] = [
-        { id: 'backend', label: 'Engine', ms: data.ms || (performance.now()-t0), count: 1, detail },
+        { id: 'backend', label: 'Processing', ms: data.ms || (performance.now()-t0), count: 1, detail },
       ];
       return { code: data.output, steps, before, after, detection, ms: performance.now()-t0, renameMap: [], report, sourceRecovered,
-        engine: { id: tool.engineId, label: data.engine || tool.engineNote, repo: tool.repoUrl, progress: ['Real engine'] } };
+        engine: { id: tool.engineId, label: data.engine || tool.engineNote, repo: tool.repoUrl, progress: ['Tool completed'] } };
     }
-    const errMsg = String(data?.error || data?.log || `Engine failed (HTTP ${resp.status})`);
+    const errMsg = String(data?.error || data?.log || `Tool failed (HTTP ${resp.status})`);
     const outCode = (data && data.output && String(data.output).trim()) ? String(data.output) : source;
     const before = computeMetrics(source);
     const after = computeMetrics(outCode);
     const detection = data?.detection || detectObfuscation(source);
-    const steps: StepLog[] = [{ id: 'backend', label: 'Engine', ms: performance.now()-t0, count: 0, detail: errMsg, error: errMsg }];
+    const steps: StepLog[] = [{ id: 'backend', label: 'Processing', ms: performance.now()-t0, count: 0, detail: errMsg, error: errMsg }];
     return { code: outCode, steps, before, after, detection, ms: performance.now()-t0, renameMap: [], engine: { id: tool.engineId, label: data?.engine || tool.engineNote, repo: tool.repoUrl, error: errMsg, progress: ['Error'] } };
   } catch (e: any) {
     const errMsg = e?.message || String(e);
     const before = computeMetrics(source);
     const detection = detectObfuscation(source);
-    const steps: StepLog[] = [{ id: 'backend', label: 'Engine', ms: performance.now()-t0, count: 0, detail: errMsg, error: errMsg }];
+    const steps: StepLog[] = [{ id: 'backend', label: 'Processing', ms: performance.now()-t0, count: 0, detail: errMsg, error: errMsg }];
     return { code: source, steps, before, after: before, detection, ms: performance.now()-t0, renameMap: [], engine: { id: tool.engineId, label: tool.engineNote, repo: tool.repoUrl, error: errMsg, progress: ['Error'] } };
   }
 }

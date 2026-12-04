@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Radar, ShieldCheck, Cpu, FileCode2, Boxes, Github, Check, Lock, Download } from "lucide-react";
+import { ArrowRight, Radar, ShieldCheck, Cpu, FileCode2, Boxes, Check, Lock, Download } from "lucide-react";
 import { ToolCard } from "../components/ToolCard";
 import { TOOLS } from "../lib/tools";
 
@@ -44,7 +44,7 @@ print("Hello, world!")`;
 export function Home() {
   const stats = [
     { value: String(TOOLS.length), label: "tools available", icon: Check },
-    { value: "Real", label: "static engines", icon: Cpu },
+    { value: "Real", label: "static recovery tools", icon: Cpu },
     { value: "0", label: "sign up required", icon: Lock },
     { value: "Browser", label: "local execution", icon: ShieldCheck },
   ];
@@ -111,10 +111,9 @@ export function Home() {
           <SectionHead eyebrow="Built for clarity" title="Classic interface, real results" body="No text gradients, no modern gimmicks, no fake terminal showcase. Just tools that work." />
           <div className="feature-grid">
             <div className="feature"><ShieldCheck size={18} /><h3>Local execution</h3><p>Tools run in your browser. Your script stays in your session.</p></div>
-            <div className="feature"><Cpu size={18} /><h3>Per-tool engines</h3><p>Each tool uses its own engine configuration and action label.</p></div>
+            <div className="feature"><Cpu size={18} /><h3>Per-tool methods</h3><p>Each tool uses its own recovery method and action label.</p></div>
             <div className="feature"><Boxes size={18} /><h3>Detector source</h3><p>The detector includes a raw source page so the logic can be inspected.</p></div>
             <div className="feature"><Download size={18} /><h3>Authorized URL Fetcher</h3><p>Fetch public or user-authorized Lua/Luau URLs; no third-party auth bypass.</p></div>
-            <div className="feature"><Github size={18} /><h3>Reference repos</h3><p>Tools are linked to their upstream reference repositories.</p></div>
             <div className="feature"><FileCode2 size={18} /><h3>Readable output</h3><p>Reports, metrics, and rename maps make changes visible.</p></div>
           </div>
         </div>

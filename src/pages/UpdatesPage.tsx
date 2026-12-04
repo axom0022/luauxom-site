@@ -6,7 +6,7 @@ export function UpdatesPage() {
       "Added Prometheus, MoonSec, Luraph, IronBrew2, LuaObfuscator, 77fuscator, HideLat, GoofyScator, PSU, Hercules, and SnowVeil tools.",
       "Added Luau Renamer, Lua Beautifier, and Authorized Source Fetcher.",
       "Added Voltfuscator v8/v8.1 full-recovery CLI integration, wYnFuscate candidate-lift integration, and MoonVeil bounded candidate-analysis integration.",
-      "Added engine health checks and runnable sample fixtures for Voltfuscator and MoonVeil.",
+      "Added tool health checks and runnable sample fixtures for Voltfuscator and MoonVeil.",
       "Whitelist/auth fetcher is listed as reference-only; third-party access-control bypass is not integrated.",
       "Added API documentation including MoonSec endpoint details."
     ]},

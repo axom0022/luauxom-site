@@ -50,7 +50,7 @@ function step(id: string, label: string, src: string, fn: (s: string) => { code:
 }
 
 function decodeLuaEscapes(s: string): string {
-  // decode \ddd, \xHH, \u{...}, common escapes inside a Lua string body (no quotes)
+
   let out = "";
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
@@ -87,7 +87,7 @@ function decodeLuaEscapes(s: string): string {
 }
 
 function encodeLuaString(val: string): string {
-  // prefer short quoted string; escape as needed
+
   let out = '"';
   for (let i = 0; i < val.length; i++) {
     const c = val[i];
@@ -119,7 +119,7 @@ export function unescapeStrings(src: string): { code: string; count: number; det
 
 function foldStringCharConcat(src: string): { code: string; count: number; detail: string } {
   let count = 0;
-  // string.char(72,101,108,108,111)
+
   let code = src.replace(/string\.char\(\s*([0-9,\s]+)\s*\)/g, (_m, nums) => {
     const parts = nums.split(",").map((x: string) => x.trim()).filter(Boolean);
     if (!parts.length) return _m;
@@ -134,7 +134,7 @@ function foldStringCharConcat(src: string): { code: string; count: number; detai
     return encodeLuaString(String.fromCharCode(...chars));
   });
 
-  // table.concat({...}) where all elements are string literals
+
   code = code.replace(/table\.concat\(\s*\{([\s\S]*?)\}\s*(?:,\s*("[^"]*"|'[^']*'))?\s*\)/g, (_m, inner, sepLit) => {
     const sep = sepLit ? decodeLuaEscapes(sepLit.slice(1, -1)) : "";
     const items: string[] = [];
@@ -145,9 +145,9 @@ function foldStringCharConcat(src: string): { code: string; count: number; detai
       consumed += mm[0];
       if (mm[1] !== undefined) items.push(decodeLuaEscapes(mm[1]));
       else if (mm[2] !== undefined) items.push(decodeLuaEscapes(mm[2]));
-      else return _m; // numbers in concat not safe to assume char
+      else return _m;
     }
-    // ensure inner is mostly just those literals and commas/spaces
+
     const stripped = inner.replace(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|[\s,]/g, "");
     if (stripped.length !== 0) return _m;
     if (items.length === 0) return _m;
@@ -160,7 +160,7 @@ function foldStringCharConcat(src: string): { code: string; count: number; detai
 function foldConstants(src: string): { code: string; count: number; detail: string } {
   let count = 0;
   let code = src;
-  // simple numeric arithmetic in parentheses or standalone: (1 + 2), 10 - 3, 2 * 4
+
   const arith = /(\(\s*-?\d+(?:\.\d+)?\s*[+\-*\/%^]\s*-?\d+(?:\.\d+)?\s*\)|-?\b\d+(?:\.\d+)?\s*[+\-*]\s*-?\d+(?:\.\d+)?\b)/g;
   for (let pass = 0; pass < 3; pass++) {
     const next = code.replace(arith, (m) => {
@@ -184,7 +184,7 @@ function foldConstants(src: string): { code: string; count: number; detail: stri
     if (next === code) break;
     code = next;
   }
-  // simple string concatenation "a".."b"
+
   for (let pass = 0; pass < 3; pass++) {
     const next = code.replace(/"((?:[^"\\]|\\.)*)"\s*\.\.\s*"((?:[^"\\]|\\.)*)"/g, (_m, a, b) => {
       count++;
@@ -198,7 +198,7 @@ function foldConstants(src: string): { code: string; count: number; detail: stri
 
 function unwrapLoadstring(src: string): { code: string; count: number; detail: string } {
   let count = 0;
-  // loadstring("...")() or load("...")() with plain literal - only unwrap if it looks like source
+
   const code = src.replace(/\b(?:loadstring|load)\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*\(\s*\)/g, (_m, body) => {
     const decoded = decodeLuaEscapes(body);
     if (decoded.length < 4) return _m;
@@ -216,7 +216,7 @@ function stripComments(src: string): { code: string; count: number; detail: stri
 }
 
 function inlineSimpleAliases(src: string): { code: string; count: number; detail: string } {
-  // inline `local a = string.char` style simple aliases where safe (limited)
+
   let count = 0;
   let code = src;
   const aliasRe = /^\s*local\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(string\.char|string\.byte|table\.concat|table\.insert|math\.floor|string\.sub|string\.gsub|bit32\.bxor|bit32\.band|bit32\.bor)\s*;?\s*$/gm;
@@ -227,7 +227,7 @@ function inlineSimpleAliases(src: string): { code: string; count: number; detail
     const useRe = new RegExp(`\\b${a.name}\\b`, "g");
     const uses = (code.match(useRe) || []).length;
     if (uses > 1 && uses < 200) {
-      // replace uses after definition, but simplest is replace all and remove def line
+
       code = code.replace(new RegExp(`^\\s*local\\s+${a.name}\\s*=\\s*${a.value.replace(/\./g, "\\.")}\\s*;?\\s*\\n?`, "m"), "");
       code = code.replace(useRe, a.value);
       count++;
@@ -237,10 +237,10 @@ function inlineSimpleAliases(src: string): { code: string; count: number; detail
 }
 
 export function beautifyLua(src: string, keepComments = true): string {
-  // lightweight formatter: normalizes indentation and spacing
+
   let s = src.replace(/\r\n/g, "\n").replace(/\t/g, "    ");
   if (!keepComments) s = stripComments(s).code;
-  // split into lines, basic indent
+
   const rawLines = s.split("\n");
   const out: string[] = [];
   let indent = 0;
@@ -252,15 +252,15 @@ export function beautifyLua(src: string, keepComments = true): string {
   for (let raw of rawLines) {
     let line = raw.trim();
     if (!line) { if (out.length && out[out.length - 1] !== "") out.push(""); continue; }
-    // normalize spaces
+
     line = line.replace(/\s+/g, " ");
     let dec = 0;
     if (closeStart.test(line)) dec = 1;
     indent = Math.max(0, indent - dec);
     out.push(indentUnit.repeat(indent) + line);
-    // compute increase
+
     let inc = 0;
-    // count block opens and closes on line roughly
+
     const opens = (line.match(/\b(function|if|for|while|repeat)\b/g) || []).length;
     const doOpens = (line.match(/\bdo\b/g) || []).length;
     const thenOpens = (line.match(/\bthen\b/g) || []).length;
@@ -268,21 +268,21 @@ export function beautifyLua(src: string, keepComments = true): string {
     const untils = (line.match(/\buntil\b/g) || []).length;
     const elses = (line.match(/\belse\b/g) || []).length;
     const elseifs = (line.match(/\belseif\b/g) || []).length;
-    // simple heuristic
+
     if (/\b(function\b.*\)|then|do|repeat)\s*$/.test(line) || /^\s*else\s*$/.test(line) || /^\s*elseif\b.*\bthen\s*$/.test(line)) {
-      // but not one-liners
+
       const oneLiner = /\b(function\b.*\).*\bend\b|\bif\b.*\bthen\b.*\bend\b|\bfor\b.*\bdo\b.*\bend\b|\bwhile\b.*\bdo\b.*\bend\b)/.test(line);
       if (!oneLiner) inc = 1;
     }
-    // adjust for inline end
+
     const inlineEnds = (line.match(/\bend\b/g) || []).length;
     if (inlineEnds > 0 && !/^\s*end\b/.test(line)) {
-      // could be one-liner; don't increase if it closes
+
       if (/\bthen\b.*\bend\b|\bdo\b.*\bend\b|\brepeat\b.*\buntil\b/.test(line)) inc = 0;
     }
     indent += inc;
   }
-  // collapse multiple blank lines
+
   const collapsed: string[] = [];
   for (const l of out) {
     if (l === "" && collapsed[collapsed.length - 1] === "") continue;
@@ -294,7 +294,7 @@ export function beautifyLua(src: string, keepComments = true): string {
 const LUA_KEYWORDS = new Set(["and","break","do","else","elseif","end","false","for","function","goto","if","in","local","nil","not","or","repeat","return","then","true","until","while","continue"]);
 
 export function renameIdentifiers(src: string): { code: string; count: number; detail: string; map: [string, string][] } {
-  // heuristic renamer: renames obfuscated-looking identifiers that aren't keywords/globals
+
   const GLOBALS = new Set(["_G","_VERSION","print","warn","error","type","typeof","tostring","tonumber","pcall","xpcall","pairs","ipairs","next","select","unpack","table","string","math","bit32","buffer","coroutine","task","game","workspace","script","Instance","Vector3","Vector2","CFrame","Color3","UDim2","Enum","require","loadstring","load","getfenv","setfenv","rawget","rawset","rawequal","setmetatable","getmetatable","newproxy","assert","collectgarbage","utf8","os","io","debug","shared"]);
   const identRe = /\b[A-Za-z_][A-Za-z0-9_]*\b/g;
   const ids = src.match(identRe) || [];
@@ -306,7 +306,7 @@ export function renameIdentifiers(src: string): { code: string; count: number; d
   const map = new Map<string, string>();
   let vi = 1, fi = 1;
   for (const id of candidates.slice(0, 400)) {
-    // rough guess: if used as function call definition often? keep simple
+
     const isFunc = new RegExp(`\\bfunction\\s+${id}\\b|\\b${id}\\s*=\\s*function\\b`).test(src);
     map.set(id, isFunc ? `func_${fi++}` : `var_${vi++}`);
   }
@@ -318,11 +318,11 @@ export function renameIdentifiers(src: string): { code: string; count: number; d
 function familySpecificPass(src: string, familyId?: string): { code: string; count: number; detail: string } {
   let code = src;
   let count = 0;
-  // generic VM/protection header cleanup
+
   code = code.replace(/^\s*--\[\[[\s\S]*?(obfuscat|moonsec|luraph|prometheus|ironbrew|luaobfuscator|protected)[\s\S]*?\]\]\s*/i, (m) => { count++; return ""; });
 
   if (familyId === "moonsec") {
-    // MoonSec string decode: detect char(byte(sub(s,i,i))-k) with literal or aliased names
+
     let offset: number | null = null;
     const direct = code.match(/string\.char\(string\.byte\(string\.sub\((\w+),(\w+),\w+\)\)\s*-\s*(\d+)\)/);
     if (direct) offset = parseInt(direct[3], 10);
@@ -353,7 +353,7 @@ function familySpecificPass(src: string, familyId?: string): { code: string; cou
   }
 
   if (familyId === "luaobfuscator") {
-    // v7("...", key) pattern
+
     const bx = code.match(/function\s+\w+\(\w+,\w+\)[\s\S]*?v4\(v1\(v2\(\w+,\w+,\w+\)\),\w+\)/);
     if (bx) {
       const callRe = /(\w+)\(("(?:[^"\\]|\\.)*")\s*,\s*(\d+)\)/g;
@@ -372,7 +372,7 @@ function familySpecificPass(src: string, familyId?: string): { code: string; cou
   }
 
   if (familyId === "luraph") {
-    // LPH string decode with bxor key
+
     const bxorFn = code.match(/function\s+(\w+)\((\w+),(\w+)\)[\s\S]*?bit32_bxor\([\s\S]*?string\.byte\(\2,\w+\)\s*,\s*\3\)/);
     if (bxorFn) {
       const fn = bxorFn[1];
@@ -391,7 +391,7 @@ function familySpecificPass(src: string, familyId?: string): { code: string; cou
   }
 
   if (familyId === "prometheus") {
-    // common Prometheus char table rebuild - only when table.concat(name) is used
+
     const arrRe = /local\s+(\w+)\s*=\s*\{(\s*\d{1,3}(?:\s*,\s*\d{1,3}){5,}\s*)\}/g;
     const arrays = new Map<string, number[]>();
     let am: RegExpExecArray | null;
@@ -406,7 +406,7 @@ function familySpecificPass(src: string, familyId?: string): { code: string; cou
       if (concatRe.test(code)) {
         code = code.replace(concatRe, () => { count++; return encodeLuaString(str); });
         const remaining = (code.match(new RegExp(`\\b${name}\\b`, "g")) || []).length;
-        // only remove definition if name is now unused (or only in its own def which we remove)
+
         if (remaining <= 1) {
           code = code.replace(new RegExp(`local\\s+${name}\\s*=\\s*\\{[^}]+\\}\s*;?\s*`, "g"), "");
         }

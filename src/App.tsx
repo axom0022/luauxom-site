@@ -8,9 +8,10 @@ import { ToolsPage } from "./pages/ToolsPage";
 import { ToolPage } from "./pages/ToolPage";
 import { FetcherPage } from "./pages/FetcherPage";
 import { ApiDocsPage } from "./pages/ApiDocsPage";
-import { ReposPage } from "./pages/ReposPage";
 import { UpdatesPage } from "./pages/UpdatesPage";
 import { DetectorSourcePage } from "./pages/DetectorSourcePage";
+import { PlansPage } from "./pages/PlansPage";
+import { AntiTamperInspectorPage } from "./pages/AntiTamperInspectorPage";
 import { NotFound } from "./pages/NotFound";
 
 function ScrollToTop() {
@@ -39,9 +40,10 @@ export default function App() {
               <Route path="/tool/fetcher" element={<FetcherPage />} />
               <Route path="/tool/:slug" element={<ToolPage />} />
               <Route path="/api" element={<ApiDocsPage />} />
-              <Route path="/repos" element={<ReposPage />} />
               <Route path="/updates" element={<UpdatesPage />} />
               <Route path="/detector-source" element={<DetectorSourcePage />} />
+              <Route path="/plans" element={<PlansPage />} />
+              <Route path="/anti-tamper-inspector" element={<AntiTamperInspectorPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </main>

@@ -104,7 +104,7 @@ export const FAMILIES: FamilyDef[] = [
   },
   {
     id: "wynfuscate", label: "wYnFuscate", accent: "#417a8a",
-    blurb: "wYnFuscate WPT-family VM obfuscation. The specialized engine selects only its lifted Lua candidate, not diagnostic artifacts, and does not certify equivalence.",
+    blurb: "wYnFuscate WPT-family VM obfuscation. The specialized recovery tool selects only its lifted Lua candidate, not diagnostic artifacts, and does not certify equivalence.",
     signals: [
       { label: "wYnFuscate marker/version", weight: 50, test: (s) => /wYnFuscate|wynfuscate/i.test(s) },
       { label: "WPT serialized VM structure", weight: 14, test: (s) => /WPT[34]/.test(s) && /prototype|dispatch/i.test(s) },
