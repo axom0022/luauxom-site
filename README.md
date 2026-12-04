@@ -13,7 +13,7 @@ The dev launcher serves the UI and local API. Some tools need Python packages an
 
 ## Deploy
 
-The supported deployment layout is a static frontend on Netlify plus the containerized API on Render. Follow [`DEPLOYMENT.md`](./DEPLOYMENT.md). A static-only deploy does not include tool execution.
+The supported deployment layout is a static frontend on Vercel plus the containerized API on Render. Follow [`DEPLOYMENT.md`](./DEPLOYMENT.md). A static-only deploy does not include tool execution.
 
 ## Limitations and third-party code
 
