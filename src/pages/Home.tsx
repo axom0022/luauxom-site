@@ -85,7 +85,7 @@ export function Home() {
 
       <section className="section">
         <div className="shell">
-          <SectionHead eyebrow="The toolkit" title="Tools with the right action" body="Deobfuscators deobfuscate, the renamer renames, the beautifier beautifies, the detector detects, and the fetcher fetches. No fake button labels." />
+          <SectionHead eyebrow="The toolkit" title="Tools with the right action" />
           <div className="card-grid">
             {TOOLS.map((tool, i) => <ToolCard key={tool.slug} tool={tool} index={i} />)}
           </div>
